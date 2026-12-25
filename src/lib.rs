@@ -18,7 +18,7 @@ use bullet::{
 };
 
 /// Positions per batch, as in `1_simple.rs`.
-const BATCH_SIZE: usize = 16_384;
+pub const BATCH_SIZE: usize = 16_384;
 
 /// Inputs per perspective: 2 colours × 6 piece types × 64 squares.
 const INPUTS: usize = 768;

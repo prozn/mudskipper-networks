@@ -102,7 +102,7 @@ Then publish the release, add the network's row to `HISTORY.md`, and fill in its
 
 ## CUDA container on TrueNAS
 
-The Gen2 job shares one NVIDIA GPU with host apps such as Plex. Leave GPU
+Each training job shares one NVIDIA GPU with host apps such as Plex. Leave GPU
 isolation off. The Docker image includes CUDA 12.8 libraries, the trainer and
 the pinned version of `bullet-utils`. Only the build needs network access.
 The NAS needs Docker Compose and a working NVIDIA container runtime.
@@ -110,7 +110,7 @@ The NAS needs Docker Compose and a working NVIDIA container runtime.
 ### Storage and transfer
 
 Create a dataset such as `/mnt/NVME/mudskipper-training` in the TrueNAS UI.
-Give your shell account write access. Allow 20 GiB free for the source,
+Give your shell account write access. For Gen2, allow 20 GiB free for the source,
 temporary shuffle files and checkpoints, plus space on the Docker pool for
 the image and build cache. An SSD mirror also works.
 
@@ -127,6 +127,71 @@ printf 'TRAIN_ROOT=%s\nTRAIN_UID=%s\nTRAIN_GID=%s\n' "$(dirname "$PWD")" "$(id -
 sudo docker compose build trainer
 ```
 
+### Gen3 on an existing TrueNAS installation
+
+From the updated NAS checkout with the existing `.env`, check the transfer
+checksum against the source and keep the original Gen2 shuffle (4,563,739,552
+bytes). Allow about 40 GiB free after copying the inputs for preparation and
+checkpoints, plus Docker build space. Actual usage depends on retention.
+
+```sh
+cd /mnt/NVME/mudskipper-training/mudskipper-networks
+sha256sum ../input/gen3.vf
+stat -c %s ../data/gen2.shuffled.bin
+df -h ../data
+sudo docker compose build trainer
+```
+
+Use the actual raw position count reported by Plyforge, without commas.
+This catches early termination of the decoder. If unavailable, omit the
+argument and verify the logged games and positions before training.
+The default Compose commands still target Gen2.
+
+```sh
+read -r -p 'Plyforge raw positions: ' positions
+sudo docker compose run --rm -T prepare prepare-gen3.sh "${positions:?}" > ../gen3-prepare.log 2>&1
+cat ../gen3-prepare.log
+```
+
+Preparation applies `filter.toml`, validates the retained positions and
+shuffles them with a 2 GiB buffer. It interleaves the complete Gen2 shuffle
+with that fresh shuffle and verifies the combined count. Each output has
+a companion `.bin.fit` containing its position count and rounded squared-error
+scale. Keep both pairs together and retain the fresh shuffle for Gen4.
+Existing outputs are protected. Record the counts, side-to-move WDL splits
+and fits from the log, then check both schedules without starting training.
+
+```sh
+sudo docker compose run --rm trainer gen3-256 --plan
+sudo docker compose run --rm trainer gen3-256-mixed --plan
+```
+
+Both candidates start from scratch with Gen2's architecture and optimiser,
+WDL weight 0.40 and 40 superbatches. Each superbatch has the position count
+divided by 16,384 and rounded to the nearest batch. Record both update
+budgets since mixed gets more updates. Run one job at a time.
+
+```sh
+sudo docker compose run -d --name mudskipper-gen3 trainer gen3-256
+sudo docker logs -f mudskipper-gen3
+sudo docker wait mudskipper-gen3
+```
+
+Check for exit code 0 and inspect loss and evaluations before starting mixed.
+
+```sh
+sudo docker compose run -d --name mudskipper-gen3-mixed trainer gen3-256-mixed
+sudo docker logs -f mudskipper-gen3-mixed
+sudo docker wait mudskipper-gen3-mixed
+stat -c '%n %s' ../checkpoints/gen3-256{,-mixed}-40/quantised.bin
+```
+
+Each export should be 394,816 bytes. Use the corresponding fitted scale
+for each engine build. Check quantised evaluations in Mudskipper before
+the head-to-head SPRT. The trainer prints floating-point evaluations.
+
+### Gen2 transfer
+
 On the Mac, from the repository root, substitute the NAS address and account
 below. You can also copy the file via SMB. Compare the Mac checksum with
 `sha256sum ../input/gen2.vf` from the NAS checkout before preparing data.
@@ -136,7 +201,7 @@ shasum -a 256 data/gen2.vf
 scp data/gen2.vf admin@NAS_IP:/mnt/NVME/mudskipper-training/input/gen2.vf
 ```
 
-### Prepare and train
+### Prepare and train Gen2
 
 Run the remaining commands from the NAS checkout. Preparation reads the
 single Plyforge file, applies the bundled filter, validates the records,

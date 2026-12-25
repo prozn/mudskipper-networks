@@ -14,16 +14,18 @@ ENV PATH="/usr/local/cargo/bin:${PATH}" RUSTUP_HOME=/usr/local/rustup \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
-RUN cargo build --locked --release --features cuda --bin gen2-256
+COPY examples/ examples/
+RUN cargo build --locked --release --features cuda --bin gen2-256 --bin gen3-256 --bin gen3-256-mixed --example fit-eval-scale
 RUN cargo install --locked --root /tools --git https://github.com/jw1912/bullet \
     --rev 5d70177680437b7c0ddf958bd4722d95afa78b0c bullet-utils
 
 FROM runtime
 COPY --from=build /src/target/release/gen2-256 /usr/local/bin/
+COPY --from=build /src/target/release/gen3-256 /src/target/release/gen3-256-mixed /src/target/release/examples/fit-eval-scale /usr/local/bin/
 WORKDIR /training
 COPY --from=build /tools/bin/bullet-utils /usr/local/bin/
 COPY filter.toml ./
-COPY --chmod=755 prepare-gen2.sh /usr/local/bin/
+COPY --chmod=755 prepare-gen2.sh prepare-gen3.sh /usr/local/bin/
 COPY --chmod=755 train-container.sh /usr/local/bin/
 ENTRYPOINT ["/usr/local/bin/train-container.sh"]
 CMD ["gen2-256", "--benchmark"]

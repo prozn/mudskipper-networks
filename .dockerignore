@@ -6,3 +6,6 @@
 !train-container.sh
 !prepare-gen2.sh
 !filter.toml
+!prepare-gen3.sh
+!examples/
+!examples/**

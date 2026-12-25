@@ -6,7 +6,7 @@
 //! agree, so the WDL blend does not stretch or shrink the network's output scale.
 //!
 //! ```text
-//! cargo run --release --example fit-eval-scale -- data/pilot.shuffled.bin [max-abs-score]
+//! cargo run --release --example fit-eval-scale -- data/pilot.shuffled.bin [max-abs-score | --write-fit]
 //! ```
 //!
 //! Each 32-byte record is bulletformat's `ChessBoard`: the side to move's score is an
@@ -147,13 +147,16 @@ fn main() {
     let mut args = env::args().skip(1);
     let path = args
         .next()
-        .expect("usage: fit-eval-scale <file.bin> [max-abs-score]");
-    let cap = args
-        .next()
+        .expect("usage: fit-eval-scale <file.bin> [max-abs-score | --write-fit]");
+    let option = args.next();
+    let write_fit = option.as_deref() == Some("--write-fit");
+    let cap = option
+        .filter(|_| !write_fit)
         .map(|cap| cap.parse().expect("max-abs-score is a number up to 32767"));
 
     let (histogram, skipped) = read(&path, cap);
     let (n, [loss, draw, win]) = histogram.split();
+    assert!(n > 0.0, "no usable positions");
     println!("{n} positions used, {skipped} beyond the score cap");
     println!(
         "side to move: win {:.1}%  draw {:.1}%  loss {:.1}%",
@@ -169,5 +172,10 @@ fn main() {
     println!("squared error by scale:");
     for k in COMPARE.into_iter().chain([fitted.round()]) {
         println!("  {k:>6.0}  {:.6}", histogram.mean_loss(k, squared_error));
+    }
+    if write_fit {
+        use std::io::Write;
+        let mut file = File::create_new(format!("{path}.fit")).expect("cannot create fit file");
+        writeln!(file, "{n} {}", fitted.round()).expect("cannot write fit file");
     }
 }

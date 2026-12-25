@@ -1,6 +1,6 @@
 services:
   trainer:
-    image: mudskipper-training:gen2-256
+    image: mudskipper-training:gen3-256
     build: .
     pull_policy: never
     command: ["gen2-256", "--benchmark"]
@@ -32,7 +32,7 @@ services:
 
   prepare:
     profiles: ["tools"]
-    image: mudskipper-training:gen2-256
+    image: mudskipper-training:gen3-256
     pull_policy: never
     command: ["prepare-gen2.sh"]
     restart: "no"
