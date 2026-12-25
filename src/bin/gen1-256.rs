@@ -10,6 +10,7 @@ fn main() {
         dataset: "data/gen1.shuffled.bin",
         superbatches: 40,
         batches_per_superbatch: 6104,
+        eval_scale: 143.0,
         wdl: 0.40,
     }
     .train();

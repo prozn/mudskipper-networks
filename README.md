@@ -20,7 +20,7 @@ A network's release is named `<generation>-<hidden>[-label]`, for example `pilot
 
 ## Build
 
-Training needs an NVIDIA GPU and the `cuda` feature. Without a GPU feature bullet uses a mock device and cannot train.
+On Apple Silicon, use `--features bullet/metal` (see [Train](#train)). On NVIDIA, use `--features cuda` and follow the CUDA setup below. Without a GPU feature bullet uses a mock device and cannot train.
 
 1. Install the [CUDA Toolkit](https://developer.nvidia.com/cuda-toolkit), as recent a version as possible.
 2. Set `CUDA_PATH` to the install directory, the one that contains `bin`, `lib` and `include`. bullet's build script panics without it.
@@ -58,7 +58,7 @@ bullet-utils shuffle -i data/gen1.bin -o data/gen1.shuffled.bin -m 8192
 - **`validate`** checks king squares and pieces, and prints the win/draw/loss split. Read the split before training.
 - **`shuffle` is required.** The trainer reads the file front to back and never shuffles, and `splat` writes positions in game order. With `-m 8192` peak RAM stays at or under 8 GiB: smaller files are shuffled in memory, and larger ones in parts that are merged. Free disk space must be twice the size of the `.bin`. The output must not be the input, and `<output>.tmp/` must not already exist.
 
-**Later generations.** Shuffle each generation's `.bin` on its own as above, then interleave the shuffled files. This `interleave` is the bulletformat one, not `viribinpack interleave`:
+**Combining generations (optional).** Shuffle each generation's `.bin` on its own as above, then interleave the shuffled files. This `interleave` is the bulletformat one, not `viribinpack interleave`:
 
 ```text
 bullet-utils interleave data/gen1.shuffled.bin data/gen2.shuffled.bin -o data/gen2-all.shuffled.bin
@@ -66,7 +66,7 @@ bullet-utils interleave data/gen1.shuffled.bin data/gen2.shuffled.bin -o data/ge
 
 ## Fit the eval scale
 
-`EVAL_SCALE` in `src/lib.rs` maps the network's output to centipawns. It should be the K at which `sigmoid(score / K)` best predicts the game results in the training data. At that K the score and result halves of the target agree, and the WDL blend leaves the output scale alone. With a K that is too large, a high WDL blend inflates every evaluation. Fit it on the shuffled file before training:
+Each network’s `eval_scale` in `src/bin/<name>.rs` maps the network's output to centipawns. It should be the K at which `sigmoid(score / K)` best predicts the game results in the training data. At that K the score and result halves of the target agree, and the WDL blend leaves the output scale alone. With a K that is too large, a high WDL blend inflates every evaluation. Fit it on the shuffled file before training:
 
 ```text
 cargo run --release --example fit-eval-scale -- data/pilot.shuffled.bin
@@ -74,11 +74,19 @@ cargo run --release --example fit-eval-scale -- data/pilot.shuffled.bin
 
 It reads the score and result of every position and prints the win/draw/loss split. Then it prints the K that minimises bullet's squared-error loss, the log-loss K for comparison, and the loss at a few scales. It takes under a second for 20M positions. An optional second argument leaves out positions whose |score| exceeds it, which shows whether extreme scores move the fit. On the pilot data the fitted K stayed at 143 with any cap.
 
-Use the squared-error K, rounded, as `EVAL_SCALE`. mudskipper's `SCALE` must then be set to the same value, so a change here is also a change to the engine. Refit when the data changes a lot, for example when a new generation's search scores the positions.
+Use the squared-error K, rounded, as the config’s `eval_scale`. mudskipper's `SCALE` must then be set to the same value, so a change here is also a change to the engine. Refit when the data changes a lot, for example when a new generation's search scores the positions.
 
 ## Train
 
-Check that the shuffled file is at the path the network's config names (`data/` is git-ignored), then run its binary:
+Gen2 uses only the 142,616,861 filtered positions from Gen1 self-play. Put the shuffled file at `data/gen2.shuffled.bin` and skip the optional step that combines generations. The fitted scale is 128. The pilot and Gen1 keep their original scale of 143.
+
+On Apple Silicon, run the following from the repository root.
+
+```sh
+cargo run --release --locked --features bullet/metal --bin gen2-256
+```
+
+On NVIDIA, replace `bullet/metal` with `cuda`. For other networks, check the dataset path in the chosen config and run its binary. For example, to train the pilot on NVIDIA:
 
 ```text
 cargo run --release --features cuda --bin pilot-128-wdl75

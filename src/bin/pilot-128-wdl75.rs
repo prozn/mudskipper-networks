@@ -9,6 +9,7 @@ fn main() {
         dataset: "data/pilot.shuffled.bin",
         superbatches: 20,
         batches_per_superbatch: 1024,
+        eval_scale: 143.0,
         wdl: 0.75,
     }
     .train();

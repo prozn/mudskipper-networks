@@ -20,11 +20,6 @@ use bullet::{
 /// Positions per batch, as in `1_simple.rs`.
 const BATCH_SIZE: usize = 16_384;
 
-/// Maps the output to centipawns: the network learns `cp / EVAL_SCALE`, and mudskipper
-/// multiplies by the same value (its `SCALE`). Changing it means changing the engine.
-/// Fitted to the pilot data with `examples/fit-eval-scale.rs`; see the README.
-const EVAL_SCALE: f32 = 143.0;
-
 /// Inputs per perspective: 2 colours × 6 piece types × 64 squares.
 const INPUTS: usize = 768;
 
@@ -74,6 +69,8 @@ pub struct Config {
     pub superbatches: usize,
     /// Batches per superbatch.
     pub batches_per_superbatch: usize,
+    /// Fitted centipawn scale for this dataset. Must match mudskipper's `SCALE`.
+    pub eval_scale: f32,
     /// Weight of the game result in the target; the rest is the search score.
     pub wdl: f32,
 }
@@ -122,7 +119,7 @@ impl Config {
 
         let schedule = TrainingSchedule {
             net_id: self.name.to_string(),
-            eval_scale: EVAL_SCALE,
+            eval_scale: self.eval_scale,
             steps: TrainingSteps {
                 batch_size: BATCH_SIZE,
                 batches_per_superbatch: self.batches_per_superbatch,
@@ -159,7 +156,7 @@ impl Config {
         println!("{quantised}: {len} bytes");
 
         for fen in CHECK_FENS {
-            let cp = trainer.eval(fen) * EVAL_SCALE;
+            let cp = trainer.eval(fen) * self.eval_scale;
             println!("{cp:>8.0} cp  {fen}");
         }
     }
