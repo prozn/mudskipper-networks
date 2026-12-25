@@ -1,0 +1,52 @@
+services:
+  trainer:
+    image: mudskipper-training:gen2-256
+    build: .
+    pull_policy: never
+    command: ["gen2-256", "--benchmark"]
+    restart: "no"
+    user: "${TRAIN_UID:-568}:${TRAIN_GID:-568}"
+    network_mode: none
+    environment:
+      HOME: /tmp
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - type: bind
+        source: ${TRAIN_ROOT:?Set TRAIN_ROOT to the absolute training dataset path}/data
+        target: /training/data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TRAIN_ROOT}/checkpoints
+        target: /training/checkpoints
+        bind:
+          create_host_path: false
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  prepare:
+    profiles: ["tools"]
+    image: mudskipper-training:gen2-256
+    pull_policy: never
+    command: ["prepare-gen2.sh"]
+    restart: "no"
+    user: "${TRAIN_UID:-568}:${TRAIN_GID:-568}"
+    network_mode: none
+    volumes:
+      - type: bind
+        source: ${TRAIN_ROOT}/input
+        target: /training/input
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TRAIN_ROOT}/data
+        target: /training/data
+        bind:
+          create_host_path: false

@@ -99,3 +99,84 @@ A checkpoint lands in `checkpoints/<name>-<superbatch>/` every 10 superbatches a
 - The scale is right. After training, the binary checks the size of `quantised.bin` and prints its evaluation of a few positions in centipawns. The start position should be near zero, and a queen up should be several hundred centipawns.
 
 Then publish the release, add the network's row to `HISTORY.md`, and fill in its SPRT result once the SPRT finishes.
+
+## CUDA container on TrueNAS
+
+The Gen2 job shares one NVIDIA GPU with host apps such as Plex. Leave GPU
+isolation off. The Docker image includes CUDA 12.8 libraries, the trainer and
+the pinned version of `bullet-utils`. Only the build needs network access.
+The NAS needs Docker Compose and a working NVIDIA container runtime.
+
+### Storage and transfer
+
+Create a dataset such as `/mnt/NVME/mudskipper-training` in the TrueNAS UI.
+Give your shell account write access. Allow 20 GiB free for the source,
+temporary shuffle files and checkpoints, plus space on the Docker pool for
+the image and build cache. An SSD mirror also works.
+
+In the NAS shell, use the dataset path you created. The commands below run
+the jobs as your shell account. Compose defaults to UID and GID 568 if you
+omit those settings.
+
+```sh
+cd /mnt/NVME/mudskipper-training
+mkdir -p input data checkpoints
+git clone https://github.com/prozn/mudskipper-networks.git
+cd mudskipper-networks
+printf 'TRAIN_ROOT=%s\nTRAIN_UID=%s\nTRAIN_GID=%s\n' "$(dirname "$PWD")" "$(id -u)" "$(id -g)" > .env
+sudo docker compose build trainer
+```
+
+On the Mac, from the repository root, substitute the NAS address and account
+below. You can also copy the file via SMB. Compare the Mac checksum with
+`sha256sum ../input/gen2.vf` from the NAS checkout before preparing data.
+
+```sh
+shasum -a 256 data/gen2.vf
+scp data/gen2.vf admin@NAS_IP:/mnt/NVME/mudskipper-training/input/gen2.vf
+```
+
+### Prepare and train
+
+Run the remaining commands from the NAS checkout. Preparation reads the
+single Plyforge file, applies the bundled filter, validates the records,
+checks for 142,616,861 positions and shuffles with a 2 GiB buffer budget.
+It removes temporary files on normal exit and refuses to replace existing
+output. A fresh shuffle changes the order relative to the Mac. If you already
+copied the Mac's shuffled file to `data/gen2.shuffled.bin` under the dataset,
+skip preparation.
+
+```sh
+sudo docker compose run --rm prepare
+```
+
+Check for `No invalid positions!` and `Ready for training`. The shuffled file
+should occupy 4,563,739,552 bytes. Training mounts the data read-only and
+checks write access to the checkpoint directory.
+
+For the full 40-superbatch run, use a fresh checkpoint directory. Training
+starts from scratch and can overwrite existing Gen2 checkpoints. The explicit
+`gen2-256` command selects the full schedule. The job runs detached with
+automatic restart disabled. Ctrl-C while following the logs leaves it running.
+
+```sh
+sudo docker compose run -d --name mudskipper-gen2 trainer gen2-256
+sudo docker logs -f mudskipper-gen2
+```
+
+Confirm the GPU name and 8,705 batches per superbatch. Check `nvidia-smi`
+if Plex is transcoding. The jobs share GPU memory and can affect each other.
+Checkpoints land every ten superbatches. On completion, check for exit code
+zero and a 394,816-byte network.
+
+```sh
+sudo docker wait mudskipper-gen2
+stat -c %s ../checkpoints/gen2-256-40/quantised.bin
+```
+
+After saving any logs you want, `sudo docker rm mudskipper-gen2` removes the
+stopped container and leaves the mounted checkpoints in place.
+
+For a short test instead, `sudo docker compose run --rm trainer` defaults to
+`gen2-256 --benchmark` (two superbatches of 512 batches). It writes to
+`checkpoints/gen2-256-benchmark-2/`. Do not release this test network.

@@ -2,3 +2,5 @@
 /data
 /checkpoints
 /out
+
+/.env
