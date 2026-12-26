@@ -10,7 +10,7 @@ One row per network, added when its release is published. The SPRT column is fil
 | `gen2-256` | Generation 2 | 142,616,861 | — | 70.66% | 256 | 0.40 | 128 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen2-256.rs`](https://github.com/prozn/mudskipper-networks/blob/51674ae/src/bin/gen2-256.rs) at `51674ae` | Passed against `gen1-256` at [STC (+169.64 Elo)](https://plyforge.quickmind.co.uk/tests/25) and [LTC (+201.07 Elo)](https://plyforge.quickmind.co.uk/tests/26) |
 | [`gen3-256-mixed`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-256-mixed) | Generation 3 mixed | 459,071,791 | — | 69.94% (fresh) | 256 | 0.40 | 137 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-256-mixed.rs`](https://github.com/prozn/mudskipper-networks/blob/ce3188d/src/bin/gen3-256-mixed.rs) at `ce3188d` | Passed against `gen2-256` at [STC (+90.49 Elo)](https://plyforge.quickmind.co.uk/tests/27) and [LTC (+81.08 Elo)](https://plyforge.quickmind.co.uk/tests/28) |
 | [`gen3-256`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-256) | Generation 3 fresh | 316,454,930 | — | 69.94% | 256 | 0.40 | 141 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-256.rs`](https://github.com/prozn/mudskipper-networks/blob/ce3188d/src/bin/gen3-256.rs) at `ce3188d` | Failed against `gen3-256-mixed` at [STC (−2.96 Elo)](https://plyforge.quickmind.co.uk/tests/31) |
-| [`gen3-512-mixed`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-512-mixed) | Generation 3 mixed | 459,071,791 | — | 69.94% (fresh) | 512 | 0.40 | 137 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-512-mixed.rs`](https://github.com/prozn/mudskipper-networks/blob/965e014/src/bin/gen3-512-mixed.rs) at `965e014` | Prerelease, [strength tests pending](https://github.com/prozn/mudskipper/issues/157) |
+| [`gen3-512-mixed`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-512-mixed) | Generation 3 mixed | 459,071,791 | — | 69.94% (fresh) | 512 | 0.40 | 137 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-512-mixed.rs`](https://github.com/prozn/mudskipper-networks/blob/965e014/src/bin/gen3-512-mixed.rs) at `965e014` | Passed against `gen3-256-mixed` at [STC (+48.95 Elo)](https://plyforge.quickmind.co.uk/tests/33) and [LTC (+43.86 Elo)](https://plyforge.quickmind.co.uk/tests/34) |
 
 **Pilot.** Datagen with mudskipper's PeSTO engine at a 10,000 soft-node limit played 225,000 games and stored 30,753,835 positions. Both pilots trained on the same 21,238,495 positions kept from those. They were first trained at eval scale 400, then retrained at 143, the K that `examples/fit-eval-scale.rs` fits to this data. Only the 143 networks are published. The WDL 0.40 run won the A/B and is published as `pilot-128`; it is the same file as the `pilot-128-wdl40` pre-release.
 
@@ -44,6 +44,15 @@ Keep `gen3-256-mixed` as the control for the 512 experiment. Fresh did not estab
 
 **Generation 3 mixed, width 512.** [Mudskipper #156](https://github.com/prozn/mudskipper/issues/156) doubled the hidden width and reused the mixed shuffle and fitted scale from the 256 control. Both runs used dual-perspective Chess768, SCReLU, AdamW, QA 255, QB 64, WDL weight 0.40 and cosine decay from 0.001 to 0.00000243. The RTX 5050 trained from scratch for 40 superbatches of 28,020 batches of 16,384 (1,120,800 updates) in 52m 10s, averaging 5.87 million positions/s. VRAM was sufficient. Peak usage was unrecorded.
 
-Running training loss at checkpoints 10, 20, 30 and 40 was 0.010663, 0.010509, 0.010341 and 0.010248 respectively. Held-out validation was deferred. The 256 control remains Latest pending equal-time strength tests.
+Running training loss at checkpoints 10, 20, 30 and 40 was 0.010663, 0.010509, 0.010341 and 0.010248 respectively. Held-out validation was deferred.
 
 Checkpoint 40 is 789,568 bytes, SHA-256 `589df7d8d3abfecb3cdc649a49e90a1eed3367ecdcacc17f1133f4aafa502dca`.
+
+Tested in [Mudskipper #159](https://github.com/prozn/mudskipper/pull/159) with one thread, 16 MB hash and [0, 10] nElo bounds. Both SPRTs passed against `gen3-256-mixed` (`0c51412`). Each exceeded the upper LLR boundary of 2.94 (lower boundary −2.94) and reported 100.0% LOS.
+
+| Plyforge | Time control | Elo (95% CI) | nElo (95%) | LLR | Games | W / L / D | Penta (0–2) |
+|---|---|---|---|---:|---:|---|---|
+| [STC #33](https://plyforge.quickmind.co.uk/tests/33) | 8+0.08 | +48.95 [29.59, 68.59] | 83.77 ± 32.1 | 2.99 | 490 | 158 / 88 / 244 | 3, 38, 104, 86, 14 |
+| [LTC #34](https://plyforge.quickmind.co.uk/tests/34) | 40+0.4 | +43.86 [26.09, 61.84] | 79.52 ± 31.8 | 2.95 | 530 | 168 / 100 / 262 | 5, 34, 123, 94, 9 |
+
+The wider network gains despite 13.5% lower native NPS. It is the default from Mudskipper 0.13.13.
