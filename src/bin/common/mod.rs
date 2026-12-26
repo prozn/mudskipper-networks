@@ -15,7 +15,7 @@ fn schedule(fit: &str, bytes: u64) -> Option<(usize, u16)> {
     (batches > 0).then_some((batches, scale))
 }
 
-pub fn run(name: &'static str, dataset: &'static str) -> Result<(), String> {
+pub fn run(name: &'static str, hidden: usize, dataset: &'static str) -> Result<(), String> {
     let mut args = env::args_os().skip(1);
     let plan = match (args.next(), args.next()) {
         (None, None) => false,
@@ -32,7 +32,7 @@ pub fn run(name: &'static str, dataset: &'static str) -> Result<(), String> {
         .ok_or_else(|| format!("Invalid fit or unexpected size for {dataset}"))?;
     let config = Config {
         name,
-        hidden: 256,
+        hidden,
         dataset,
         superbatches: 40,
         batches_per_superbatch: batches,
@@ -44,6 +44,11 @@ pub fn run(name: &'static str, dataset: &'static str) -> Result<(), String> {
         bytes / 32,
         config.superbatches,
         config.superbatches * batches
+    );
+    println!(
+        "Hidden width {}, expected quantised.bin size {} bytes",
+        config.hidden,
+        training::quantised_len(config.hidden)
     );
     if !plan {
         for step in [10, 20, 30, 40] {

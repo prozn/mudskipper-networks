@@ -28,3 +28,6 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --locked
+      - name: Check Gen3 plans and training guards
+        if: runner.os == 'Linux'
+        run: sh tests/gen3.sh

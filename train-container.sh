@@ -8,8 +8,10 @@ if [ "$1" = gen2-256 ]; then
         exit 1
     fi
 fi
-if [ "$1" = gen2-256 ] || [ "$1" = gen3-256 ] || [ "$1" = gen3-256-mixed ]; then
-    probe=$(mktemp checkpoints/.write-test.XXXXXXXX)
-    rm "$probe"
-fi
+case "$1" in
+    gen2-256|gen3-256|gen3-256-mixed|gen3-512|gen3-512-mixed)
+        probe=$(mktemp checkpoints/.write-test.XXXXXXXX)
+        rm "$probe"
+        ;;
+esac
 exec "$@"

@@ -148,7 +148,8 @@ argument and verify the logged games and positions before training.
 The default Compose commands still target Gen2.
 
 ```sh
-read -r -p 'Plyforge raw positions: ' positions
+printf 'Plyforge raw positions: '
+read -r positions
 sudo docker compose run --rm -T prepare prepare-gen3.sh "${positions:?}" > ../gen3-prepare.log 2>&1
 cat ../gen3-prepare.log
 ```
@@ -189,6 +190,68 @@ stat -c '%n %s' ../checkpoints/gen3-256{,-mixed}-40/quantised.bin
 Each export should be 394,816 bytes. Use the corresponding fitted scale
 for each engine build. Check quantised evaluations in Mudskipper before
 the head-to-head SPRT. The trainer prints floating-point evaluations.
+
+### Train Gen3 at width 512 on TrueNAS
+
+Reuse the two Gen3 shuffles and their adjacent `.fit` files from the 256
+runs. Skip preparation. From the updated checkout with the existing `.env`,
+build the image and verify the plans in Zsh. The plans check the input
+sizes and checkpoint mount without allocating the training network.
+
+```zsh
+cd /mnt/NVME/mudskipper-training/mudskipper-networks
+sudo docker compose build trainer
+sudo docker compose run --rm -T trainer gen3-512 --plan
+sudo docker compose run --rm -T trainer gen3-512-mixed --plan
+nvidia-smi --query-gpu=name,memory.total,memory.used,memory.free --format=csv
+```
+
+| Trainer | Shuffle in `data/` | Positions | Scale | Batches per superbatch | Updates |
+|---|---|---:|---:|---:|---:|
+| `gen3-512` | `gen3.shuffled.bin` | 316,454,930 | 141 | 19,315 | 772,600 |
+| `gen3-512-mixed` | `gen3-mixed.shuffled.bin` | 459,071,791 | 137 | 28,020 | 1,120,800 |
+
+Both widths use dual-perspective Chess768, SCReLU, AdamW, QA 255, QB 64,
+WDL weight 0.40 and cosine decay from 0.001 to 0.00000243. Each run starts
+from scratch with 40 superbatches of 16,384-position batches and saves
+every 10 superbatches. Existing checkpoints for that trainer block a restart.
+
+For a full run, choose **one** assignment below and run the shared block.
+Check free GPU memory first and keep other training jobs off the GPU.
+
+```zsh
+trainer=gen3-512
+```
+
+For mixed data instead, use
+
+```zsh
+trainer=gen3-512-mixed
+```
+
+```zsh
+job="mudskipper-${trainer:?}-$(date +%Y%m%d-%H%M%S)"
+if sudo docker compose run -d --name "$job" trainer "$trainer"; then
+  sudo docker logs -f "$job" 2>&1 | tee "../${job}.log"
+  result=$(sudo docker wait "$job")
+  printf 'Trainer exit code %s\n' "$result"
+  if [[ "$result" == 0 ]]; then
+    stat -c '%n %s' "../checkpoints/${trainer}-40/quantised.bin"
+  fi
+fi
+```
+
+In a second terminal, sample GPU memory during startup and training.
+Stop sampling with Ctrl-C. If memory runs out, inspect the trainer log
+and free GPU memory before retrying.
+
+```zsh
+nvidia-smi --query-gpu=timestamp,memory.used,memory.free --format=csv -l 2
+```
+
+Require a zero exit code from `docker wait` and a 789,568-byte export
+(394,816 bytes for width 256). Inspect the captured loss and evaluations
+before using the network with its fitted scale.
 
 ### Gen2 transfer
 
