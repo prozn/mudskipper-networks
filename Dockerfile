@@ -15,18 +15,20 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
 COPY examples/ examples/
-RUN cargo build --locked --release --features cuda --bin gen2-256 --bin gen3-256 --bin gen3-256-mixed --bin gen3-512 --bin gen3-512-mixed --example fit-eval-scale
+RUN cargo build --locked --release --features cuda --bin gen2-256 --bin gen3-256 --bin gen3-256-mixed --bin gen3-512 --bin gen3-512-mixed --bin gen4-512 --bin gen4-512-mixed --example fit-eval-scale
 RUN cargo install --locked --root /tools --git https://github.com/jw1912/bullet \
     --rev 5d70177680437b7c0ddf958bd4722d95afa78b0c bullet-utils
 
 FROM runtime
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/gen2-256 /usr/local/bin/
 COPY --from=build /src/target/release/gen3-256 /src/target/release/gen3-256-mixed /src/target/release/examples/fit-eval-scale /usr/local/bin/
 COPY --from=build /src/target/release/gen3-512 /src/target/release/gen3-512-mixed /usr/local/bin/
+COPY --from=build /src/target/release/gen4-512 /src/target/release/gen4-512-mixed /usr/local/bin/
 WORKDIR /training
 COPY --from=build /tools/bin/bullet-utils /usr/local/bin/
 COPY filter.toml ./
-COPY --chmod=755 prepare-gen2.sh prepare-gen3.sh /usr/local/bin/
+COPY --chmod=755 prepare-gen2.sh prepare-gen3.sh prepare-gen4.py /usr/local/bin/
 COPY --chmod=755 train-container.sh /usr/local/bin/
 ENTRYPOINT ["/usr/local/bin/train-container.sh"]
 CMD ["gen2-256", "--benchmark"]

@@ -56,3 +56,20 @@ Tested in [Mudskipper #159](https://github.com/prozn/mudskipper/pull/159) with o
 | [LTC #34](https://plyforge.quickmind.co.uk/tests/34) | 40+0.4 | +43.86 [26.09, 61.84] | 79.52 ± 31.8 | 2.95 | 530 | 168 / 100 / 262 | 5, 34, 123, 94, 9 |
 
 The wider network gains despite 13.5% lower native NPS. It is the default from Mudskipper 0.13.13.
+
+## Generation 4 data
+
+[Plyforge run 3](https://plyforge.quickmind.co.uk/datagen/3) used Mudskipper
+[`debdebf`](https://github.com/prozn/mudskipper/commit/debdebff4affffc6133e1d1d27f06e685eb03991)
+with Bench 3749559 for [#163](https://github.com/prozn/mudskipper/issues/163).
+It recorded 6,775,250 games and 1,000,879,584 raw positions in 27,101 chunks
+(4,247,427,336 bytes). Creation to completion took 43h 50m 07s, averaging
+about 6,342 raw positions/s over that interval.
+
+For each complete viriformat game, including its header and terminator,
+compute keyed BLAKE2b with the ASCII key `mudskipper-163` and an 8-byte
+digest. Interpret the digest as an unsigned big-endian integer and reserve
+the game for validation when the remainder modulo 100 is zero. Identical
+game records always stay together. Apply the Gen3 filter to both splits.
+Exclude validation from both fits and training runs. Mix only the fresh
+Gen3 shuffle into the fresh Gen4 training shuffle.

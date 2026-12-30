@@ -127,6 +127,73 @@ printf 'TRAIN_ROOT=%s\nTRAIN_UID=%s\nTRAIN_GID=%s\n' "$(dirname "$PWD")" "$(id -
 sudo docker compose build trainer
 ```
 
+### Gen4 on an existing TrueNAS installation
+
+For [Mudskipper #163](https://github.com/prozn/mudskipper/issues/163), download
+[Plyforge run 3](https://plyforge.quickmind.co.uk/datagen/3) while signed in
+and archive it as `input/gen4.vf` under the existing training root. Keep the
+fresh Gen3 shuffle. The mixed Gen3 shuffle includes Gen2 and is excluded.
+Allow about 80 GiB free after copying the inputs, plus Docker build space.
+Keep the existing `.env`. Python runs inside the image.
+
+```zsh
+cd /mnt/NVME/mudskipper-training/mudskipper-networks
+git pull --ff-only
+stat -c '%n %s' ../input/gen4.vf ../data/gen3.shuffled.bin
+sha256sum ../input/gen4.vf
+df -h ../data
+sudo docker compose build trainer
+```
+
+Compare the checksum with your original download. Expect 4,247,427,336
+bytes for the archive and 10,126,557,760 bytes for Gen3. Run preparation
+once. Keep the log for the split counts, retention, W/D/L and fitted scales.
+
+```zsh
+set -o pipefail
+sudo docker compose run --rm -T prepare prepare-gen4.py 2>&1 | tee ../gen4-prepare.log
+```
+
+Preparation checks the run totals and reserves approximately 1% of whole
+games before filtering. The split is reproducible from the archive using
+the method in [HISTORY.md](HISTORY.md). Both splits must pass validation.
+Only the training split is shuffled and used for fitting. Keep these files:
+
+- `data/gen4-validation.bin` for comparing both exports on the same positions.
+- `data/gen4.shuffled.bin` and its `.fit` for fresh training and future use.
+- `data/gen4-mixed.shuffled.bin` and its `.fit` for mixed training.
+
+Existing outputs block preparation. After a successful run check both plans.
+The mixed count must exceed fresh by exactly 316,454,930 positions.
+
+```zsh
+sudo docker compose run --rm -T trainer gen4-512 --plan
+sudo docker compose run --rm -T trainer gen4-512-mixed --plan
+nvidia-smi --query-gpu=name,memory.total,memory.used,memory.free --format=csv
+```
+
+Run one trainer at a time. Start with fresh, then repeat the block with
+`trainer=gen4-512-mixed` after checking the first run.
+
+```zsh
+trainer=gen4-512
+job="mudskipper-${trainer}-$(date +%Y%m%d-%H%M%S)"
+if sudo docker compose run -d --name "$job" trainer "$trainer"; then
+  sudo docker logs -f "$job" 2>&1 | tee "../${job}.log"
+  result=$(sudo docker wait "$job")
+  printf 'Trainer exit code %s\n' "$result"
+  if [[ "$result" == 0 ]]; then
+    stat -c '%n %s' "../checkpoints/${trainer}-40/quantised.bin"
+  fi
+fi
+```
+
+Require exit code 0, falling loss and a 789,568-byte export. Both runs
+use the Gen3 512 recipe with independent scales and 40 superbatches.
+Record each plan and runtime. Use the matching fitted scale for each
+engine build. Held-out scoring and engine verification are separate
+from training.
+
 ### Gen3 on an existing TrueNAS installation
 
 From the updated NAS checkout with the existing `.env`, check the transfer

@@ -9,3 +9,4 @@
 !prepare-gen3.sh
 !examples/
 !examples/**
+!prepare-gen4.py
