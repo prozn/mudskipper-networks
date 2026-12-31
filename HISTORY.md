@@ -12,6 +12,7 @@ One row per network, added when its release is published. The SPRT column is fil
 | [`gen3-256`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-256) | Generation 3 fresh | 316,454,930 | — | 69.94% | 256 | 0.40 | 141 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-256.rs`](https://github.com/prozn/mudskipper-networks/blob/ce3188d/src/bin/gen3-256.rs) at `ce3188d` | Failed against `gen3-256-mixed` at [STC (−2.96 Elo)](https://plyforge.quickmind.co.uk/tests/31) |
 | [`gen3-512-mixed`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-512-mixed) | Generation 3 mixed | 459,071,791 | — | 69.94% (fresh) | 512 | 0.40 | 137 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-512-mixed.rs`](https://github.com/prozn/mudskipper-networks/blob/965e014/src/bin/gen3-512-mixed.rs) at `965e014` | Passed against `gen3-256-mixed` at [STC (+48.95 Elo)](https://plyforge.quickmind.co.uk/tests/33) and [LTC (+43.86 Elo)](https://plyforge.quickmind.co.uk/tests/34) |
 | [`gen4-512`](https://github.com/prozn/mudskipper-networks/releases/tag/gen4-512) | Generation 4 fresh | 708,922,733 | 6,342 | 71.55% | 512 | 0.40 | 110 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen4-512.rs`](https://github.com/prozn/mudskipper-networks/blob/0d72783/src/bin/gen4-512.rs) at `0d72783` | Prerelease, testing pending |
+| [`gen4-512-mixed`](https://github.com/prozn/mudskipper-networks/releases/tag/gen4-512-mixed) | Generation 4 mixed | 1,025,377,663 | 6,342 | 71.55% (fresh) | 512 | 0.40 | 118 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen4-512-mixed.rs`](https://github.com/prozn/mudskipper-networks/blob/0d72783/src/bin/gen4-512-mixed.rs) at `0d72783` | Prerelease, testing pending |
 
 **Pilot.** Datagen with mudskipper's PeSTO engine at a 10,000 soft-node limit played 225,000 games and stored 30,753,835 positions. Both pilots trained on the same 21,238,495 positions kept from those. They were first trained at eval scale 400, then retrained at 143, the K that `examples/fit-eval-scale.rs` fits to this data. Only the 143 networks are published. The WDL 0.40 run won the A/B and is published as `pilot-128`; it is the same file as the `pilot-128-wdl40` pre-release.
 
@@ -86,4 +87,14 @@ in 1h 21m 36s with the Gen3 512 recipe, 43,269 batches of 16,384 per
 superbatch and 1,730,760 updates. Running loss fell from 0.012670 to
 0.011028. The 789,568-byte export at scale 110 gave Bench 3122900 on
 both `debdebf` and `659e1b0` with the candidate network and scale.
+Held-out scoring and match results are pending.
+
+**Generation 4 mixed.** Interleaving the fresh Gen4 training shuffle with
+316,454,930 fresh Gen3 positions gave 1,025,377,663 positions (29.4% wins,
+41.5% draws, 29.1% losses for the side to move). The squared-error fit was
+118.2, rounded to 118. Checkpoint 40 used the same recipe as Gen4 fresh
+with 62,584 batches of 16,384 per superbatch and 2,503,360 updates.
+Weighting the logged loss windows by their batch counts gives a final
+superbatch mean of 0.010789. The 789,568-byte export at scale 118 gave
+Bench 3760919 on `659e1b0` with the candidate network and scale.
 Held-out scoring and match results are pending.
