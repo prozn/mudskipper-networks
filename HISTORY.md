@@ -11,6 +11,7 @@ One row per network, added when its release is published. The SPRT column is fil
 | [`gen3-256-mixed`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-256-mixed) | Generation 3 mixed | 459,071,791 | — | 69.94% (fresh) | 256 | 0.40 | 137 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-256-mixed.rs`](https://github.com/prozn/mudskipper-networks/blob/ce3188d/src/bin/gen3-256-mixed.rs) at `ce3188d` | Passed against `gen2-256` at [STC (+90.49 Elo)](https://plyforge.quickmind.co.uk/tests/27) and [LTC (+81.08 Elo)](https://plyforge.quickmind.co.uk/tests/28) |
 | [`gen3-256`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-256) | Generation 3 fresh | 316,454,930 | — | 69.94% | 256 | 0.40 | 141 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-256.rs`](https://github.com/prozn/mudskipper-networks/blob/ce3188d/src/bin/gen3-256.rs) at `ce3188d` | Failed against `gen3-256-mixed` at [STC (−2.96 Elo)](https://plyforge.quickmind.co.uk/tests/31) |
 | [`gen3-512-mixed`](https://github.com/prozn/mudskipper-networks/releases/tag/gen3-512-mixed) | Generation 3 mixed | 459,071,791 | — | 69.94% (fresh) | 512 | 0.40 | 137 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen3-512-mixed.rs`](https://github.com/prozn/mudskipper-networks/blob/965e014/src/bin/gen3-512-mixed.rs) at `965e014` | Passed against `gen3-256-mixed` at [STC (+48.95 Elo)](https://plyforge.quickmind.co.uk/tests/33) and [LTC (+43.86 Elo)](https://plyforge.quickmind.co.uk/tests/34) |
+| [`gen4-512`](https://github.com/prozn/mudskipper-networks/releases/tag/gen4-512) | Generation 4 fresh | 708,922,733 | 6,342 | 71.55% | 512 | 0.40 | 110 | [`5d70177`](https://github.com/jw1912/bullet/tree/5d70177680437b7c0ddf958bd4722d95afa78b0c) | [`gen4-512.rs`](https://github.com/prozn/mudskipper-networks/blob/0d72783/src/bin/gen4-512.rs) at `0d72783` | Prerelease, testing pending |
 
 **Pilot.** Datagen with mudskipper's PeSTO engine at a 10,000 soft-node limit played 225,000 games and stored 30,753,835 positions. Both pilots trained on the same 21,238,495 positions kept from those. They were first trained at eval scale 400, then retrained at 143, the K that `examples/fit-eval-scale.rs` fits to this data. Only the 143 networks are published. The WDL 0.40 run won the A/B and is published as `pilot-128`; it is the same file as the `pilot-128-wdl40` pre-release.
 
@@ -73,3 +74,16 @@ the game for validation when the remainder modulo 100 is zero. Identical
 game records always stay together. Apply the Gen3 filter to both splits.
 Exclude validation from both fits and training runs. Mix only the fresh
 Gen3 shuffle into the fresh Gen4 training shuffle.
+
+The split reserved 67,759 games (10,017,724 raw positions) for validation,
+leaving 6,707,491 games (990,861,860 raw positions) for training. Both
+splits passed validation. Filtering retained 7,168,230 validation positions
+and 708,922,733 training positions (30.1% wins, 40.0% draws, 29.8% losses
+for the side to move). The fresh squared-error optimum was 109.8.
+
+**Generation 4 fresh.** The RTX 5050 trained checkpoint 40 from scratch
+in 1h 21m 36s with the Gen3 512 recipe, 43,269 batches of 16,384 per
+superbatch and 1,730,760 updates. Running loss fell from 0.012670 to
+0.011028. The 789,568-byte export at scale 110 gave Bench 3122900 on
+both `debdebf` and `659e1b0` with the candidate network and scale.
+Held-out scoring and match results are pending.
